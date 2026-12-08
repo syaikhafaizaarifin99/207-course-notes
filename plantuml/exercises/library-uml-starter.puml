@@ -27,19 +27,191 @@ abstract class Item {
   + getCatalogueNumber() : String
 }
 
-' TODO: add boxes for Book and DVD. What differs between them — a whole class,
-'       or just the value of a loan-period field?
-
-' TODO: reference-only items cannot be borrowed at all. Decide how to say that
+' reference-only items cannot be borrowed at all. Decide how to say that
 '       in the diagram: a subclass, or an interface (e.g. "Borrowable") that
 '       only some items realize?
 
-' TODO: add Member and Librarian. What do they have in common? Add the common
+interface Borrowable {
+  + getLoanPeriod() : int
+  + borrow(member : Member) : void
+  + isOnLoan() : boolean
+  + addHold(hold : Hold) : void 
+  + getHolds() : List<Hold>
+}
+
+' add boxes for Book and DVD. What differs between them — a whole class,
+'       or just the value of a loan-period field?
+
+class Book {
+  - loanPeriod : int = 21
+  - onLoan : boolean
+}
+
+class DVD {
+  - loanPeriod : int = 7
+  - onLoan : boolean
+}
+
+class ReferenceItem {
+}
+
+' add Member and Librarian. What do they have in common? Add the common
 '       supertype if you think one is warranted.
 
-' TODO: add whatever represents a hold, and connect it to the classes that need
+abstract class Person {
+  - name : String
+  + getName() : String
+}
+
+class Member {
+  - memberId : String
+  - lateFee : double
+  + login(memberNumber : String) : boolean
+  + placeHold(item : Borrowable) : Hold
+  + waiveLateFee() : void
+}
+
+class Librarian {
+  - employeeId : String
+  + addItem(catalogue : Catalogue, item : Item) : void
+  + waiveLateFee(member : Member) : void
+}
+
+class Catalogue {
+  + addItem(item : Item) : void
+}
+
+' add whatever represents a hold, and connect it to the classes that need
 '       to know about it.
 
-' TODO: add the arrows between all of your types.
+class Hold {
+  - datePlaced : LocalDate
+}
+
+' add the arrows between all of your types.
+
+' Inheritance
+
+Item <|-- Book
+Item <|-- DVD
+Item <|-- ReferenceItem
+
+Person <|-- Member
+Person <|-- Librarian
+
+' Interface realization
+
+Borrowable <|.. Book
+Borrowable <|.. DVD
+
+' Associations
+
+Member "1" -- "0..*" Hold
+Borrowable "1" -- "0..*" Hold
+Catalogue "1" -- "0..*" Item
+
+
+' Dependencies
+
+Librarian ..> Catalogue
+Librarian ..> Member
+Member ..> Borrowable
+Borrowable ..> Member
+
+' ==================================================
+' QUESTION 2: SCENARIO WALK-THROUGH
+' ==================================================
+
+' Scenario:
+' A member places a hold on an item that is
+' currently on loan.
+
+
+' FIRST WALK-THROUGH
+'
+' Step 1:
+' The Member requests to place a hold on an item
+' by calling placeHold(item).
+' Responsible: Member.
+' Collaborator: Borrowable.
+'
+' Step 2:
+' The Member checks whether the item is currently
+' on loan by calling isOnLoan().
+' Responsible: Borrowable item.
+' Collaborator: Member.
+'
+' Step 3:
+' If the item is currently on loan, the Member
+' creates a Hold.
+' Responsible: Member.
+' Collaborator: Hold.
+'
+' Step 4:
+' The Hold must be stored for future retrieval.
+' Responsible: Borrowable item.
+' Collaborator: Hold.
+'
+' Problem:
+' The original diagram does not explicitly provide
+' a responsibility for storing and retrieving holds.
+
+
+' REFINEMENT
+'
+' Add the following methods to Borrowable:
+'
+' + addHold(hold : Hold) : void
+' + getHolds() : List<Hold>
+'
+' Book and DVD should maintain a collection of holds
+' to implement these operations.
+
+
+' SECOND WALK-THROUGH
+'
+' 1. Member calls placeHold(item).
+' 2. Member calls item.isOnLoan().
+' 3. The Borrowable item returns true.
+' 4. Member creates a Hold.
+' 5. Member calls item.addHold(hold).
+' 6. The Borrowable item stores the Hold.
+' 7. The Hold can later be retrieved using getHolds().
+'
+' The scenario now stabilizes because every step
+' has a responsible class and the required information.
+
+
+' WHICH CLASS SHOULD KNOW WHETHER AN ITEM IS ON LOAN?
+'
+' Candidate 1: Borrowable item.
+'
+' Advantage:
+' Other classes can directly ask the item whether
+' it is currently on loan.
+'
+' Disadvantage:
+' Maintaining a separate loan-status field may
+' become inconsistent with borrowing records.
+'
+' Candidate 2: Loan.
+'
+' Advantage:
+' A Loan object contains information about the
+' borrowing transaction and whether it is active.
+'
+' Disadvantage:
+' The system must locate the relevant Loan before
+' determining whether the item is currently on loan.
+' It also introduces an additional class.
+'
+' Final decision:
+' For this initial design, the Borrowable item is
+' responsible for knowing its loan status because
+' it is simpler and directly accessible.
+'
+' If the system later needs borrowing history,
+' due dates or return dates, introducing a Loan
+' class would be a better design.
 
 @enduml
